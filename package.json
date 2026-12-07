@@ -1,0 +1,17 @@
+{
+  "name": "tiny-neural-field",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A neural network that learns one picture, training live in the browser tab. Plain JavaScript, no library.",
+  "main": "field.js",
+  "license": "MIT",
+  "author": "Muhammad Mughees Ul Haq (https://mugheesulhaq.online)",
+  "homepage": "https://mughees-v.github.io/tiny-neural-field/",
+  "repository": { "type": "git", "url": "git+https://github.com/MUGHEES-V/tiny-neural-field.git" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "mutants": "node tools/mutants.js",
+    "serve": "python -m http.server 8000"
+  }
+}

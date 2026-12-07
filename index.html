@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tiny-neural-field: a neural network that learns a picture in your browser tab</title>
+<meta name="description" content="A small neural network trains live in this tab until it can draw a picture. Plain JavaScript, no library, no server. Drop in your own picture, change the learning rate, or damage the weights and watch it recover.">
+<meta name="author" content="Muhammad Mughees Ul Haq">
+<link rel="canonical" href="https://mughees-v.github.io/tiny-neural-field/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="A neural network that learns a picture in your browser tab">
+<meta property="og:description" content="It trains live, in plain JavaScript, with no library and no server. Drop in your own picture and watch the loss fall.">
+<meta property="og:url" content="https://mughees-v.github.io/tiny-neural-field/">
+<meta property="og:image" content="https://mughees-v.github.io/tiny-neural-field/media/share.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0B0A09">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230B0A09'/%3E%3Crect x='3' y='3' width='4' height='4' fill='%23F65441'/%3E%3Crect x='9' y='3' width='4' height='4' fill='%23ECE7E1'/%3E%3Crect x='3' y='9' width='4' height='4' fill='%23ECE7E1'/%3E%3Crect x='9' y='9' width='4' height='4' fill='%23F65441'/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "tiny-neural-field",
+  "description": "A small neural network that learns one picture, training live in the browser tab. Plain JavaScript with a hand-written forward pass, backward pass and Adam optimiser.",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "Requires JavaScript and Web Workers",
+  "isAccessibleForFree": true,
+  "license": "https://opensource.org/license/mit",
+  "codeRepository": "https://github.com/MUGHEES-V/tiny-neural-field",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": {
+    "@type": "Person",
+    "name": "Muhammad Mughees Ul Haq",
+    "jobTitle": "Machine learning engineer",
+    "url": "https://mugheesulhaq.online",
+    "sameAs": ["https://github.com/MUGHEES-V", "https://www.linkedin.com/in/mughees-ml-engineer"]
+  }
+}
+</script>
+<style>
+:root { --bg: #0B0A09; --panel: #151312; --line: #2A2623; --ink: #ECE7E1; --dim: #9A928A; --hot: #F65441; }
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+body { margin: 0; }
+a { color: var(--ink); text-decoration-color: var(--hot); text-underline-offset: 3px; }
+a:hover { color: var(--hot); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+header { padding: 34px 0 22px; }
+.kicker { font: 600 13px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--hot); letter-spacing: .04em; margin: 0 0 14px; }
+h1 { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.04; letter-spacing: -.02em; margin: 0 0 14px; font-weight: 800; max-width: 22ch; }
+.lede { color: var(--dim); max-width: 62ch; margin: 0; font-size: 18px; }
+.lede b { color: var(--ink); font-weight: 600; }
+
+.lab { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 22px; align-items: start; }
+@media (max-width: 900px) { .lab { grid-template-columns: 1fr; } }
+.stage { position: relative; background: #000; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; touch-action: pan-y; cursor: crosshair; -webkit-user-select: none; user-select: none; }
+.stage canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+.stage.drop { outline: 2px dashed var(--hot); outline-offset: -8px; }
+.hint { color: var(--dim); font-size: 14px; margin: 10px 2px 0; }
+.msg { min-height: 1.55em; margin: 10px 2px 0; font-size: 15px; color: var(--ink); }
+.msg button { margin-left: 6px; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.panel + .panel { margin-top: 14px; }
+.panel h2 { font: 600 12px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 0 0 14px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 0; }
+.stats div { min-width: 0; }
+.stats dt { color: var(--dim); font-size: 12px; }
+.stats dd { margin: 0; font: 600 22px/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats dd small { font-size: 12px; color: var(--dim); font-weight: 400; }
+.curve { display: block; width: 100%; height: 84px; margin-top: 14px; border-top: 1px solid var(--line); }
+.curve-note { color: var(--dim); font-size: 12px; margin: 4px 0 0; }
+
+.picks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.pick { padding: 0; border: 2px solid var(--line); border-radius: 8px; background: #000; cursor: pointer; overflow: hidden; aspect-ratio: 1; position: relative; color: var(--dim); font: inherit; font-size: 12px; }
+.pick img, .pick canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pick[aria-pressed="true"] { border-color: var(--hot); }
+.pick:hover { border-color: var(--dim); }
+.pick.own { display: grid; place-items: center; text-align: center; line-height: 1.2; background: var(--bg); }
+.row { display: flex; gap: 8px; margin-top: 12px; }
+input[type="text"] { flex: 1; min-width: 0; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font: inherit; }
+button.btn, .msg button { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+button.btn:hover, .msg button:hover { border-color: var(--hot); color: var(--hot); }
+button.btn.main { background: var(--hot); border-color: var(--hot); color: #0B0A09; font-weight: 600; }
+button.btn.main:hover { color: #0B0A09; filter: brightness(1.1); }
+:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+label.check { display: flex; gap: 8px; align-items: center; color: var(--dim); font-size: 14px; margin-top: 12px; cursor: pointer; }
+.lr { margin-top: 2px; }
+.lr label { display: flex; justify-content: space-between; font-size: 14px; color: var(--dim); }
+.lr output { color: var(--ink); font: 600 14px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+input[type="range"] { width: 100%; accent-color: var(--hot); margin: 8px 0 0; }
+.scale { display: flex; justify-content: space-between; color: var(--dim); font-size: 11px; }
+.buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.buttons .main { grid-column: 1 / -1; }
+
+.how { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 40px; padding: 54px 0 30px; }
+@media (max-width: 760px) { .how { grid-template-columns: 1fr; } }
+.how h3 { margin: 0 0 6px; font-size: 18px; }
+.how p { margin: 0; color: var(--dim); }
+.how code { color: var(--ink); font: 14px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+footer { border-top: 1px solid var(--line); padding: 24px 0 60px; color: var(--dim); font-size: 14px; }
+footer p { margin: 0 0 8px; max-width: 80ch; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="kicker">tiny-neural-field</p>
+  <h1>This picture is being learned right now, in your tab.</h1>
+  <p class="lede">A small neural network starts from random numbers and trains until it can draw the picture. <b>Plain JavaScript, no library, no server.</b> Nothing below is a recording.</p>
+</header>
+
+<main class="lab">
+  <section aria-label="The network's picture">
+    <div class="stage" id="stage">
+      <canvas id="view" width="256" height="256" role="img" aria-label="The picture the network draws at the current training step"></canvas>
+    </div>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    <p class="hint">Drag across the picture to overwrite the weights under your pointer with noise. Drop a picture file here to train on it. It never leaves this tab.</p>
+  </section>
+
+  <aside>
+    <div class="panel">
+      <h2>Training</h2>
+      <dl class="stats">
+        <div><dt>Step</dt><dd id="s-step">0</dd></div>
+        <div><dt>Loss (mean squared error)</dt><dd id="s-loss">...</dd></div>
+        <div><dt>PSNR, from that loss</dt><dd><span id="s-psnr">...</span> <small>dB</small></dd></div>
+        <div><dt>Steps a second</dt><dd id="s-rate">...</dd></div>
+        <div><dt>Learning rate</dt><dd id="s-lr">0.010</dd></div>
+        <div><dt>Parameters</dt><dd id="s-params">...</dd></div>
+      </dl>
+      <canvas class="curve" id="curve" role="img" aria-label="Loss against step, on a log scale"></canvas>
+      <p class="curve-note">Loss against step, log scale.</p>
+    </div>
+
+    <div class="panel">
+      <h2>What it is asked to draw</h2>
+      <div class="picks" id="picks">
+        <button class="pick" type="button" data-src="pictures/woman.jpg" aria-pressed="false" title="Study of a Young Woman, Johannes Vermeer"><img src="pictures/woman.jpg" alt="Study of a Young Woman, by Johannes Vermeer" width="72" height="72"></button>
+        <button class="pick" type="button" data-src="pictures/wave.jpg" aria-pressed="false" title="Under the Wave off Kanagawa, Katsushika Hokusai"><img src="pictures/wave.jpg" alt="Under the Wave off Kanagawa, by Katsushika Hokusai" width="72" height="72"></button>
+        <button class="pick" type="button" data-src="pictures/wheat.jpg" aria-pressed="false" title="Wheat Field with Cypresses, Vincent van Gogh"><img src="pictures/wheat.jpg" alt="Wheat Field with Cypresses, by Vincent van Gogh" width="72" height="72"></button>
+        <button class="pick" type="button" data-shapes aria-pressed="false" title="Shapes drawn by this page"><canvas id="shapes-thumb" width="72" height="72" aria-label="Coloured shapes"></canvas></button>
+        <button class="pick own" type="button" id="own" aria-pressed="false">Your picture</button>
+      </div>
+      <input class="sr" type="file" id="file" accept="image/*" tabindex="-1" aria-label="Choose a picture file">
+      <form class="row" id="word-form">
+        <label class="sr" for="word">A word for the network to draw</label>
+        <input type="text" id="word" maxlength="14" placeholder="or type a word" autocomplete="off" spellcheck="false">
+        <button class="btn" type="submit">Draw it</button>
+      </form>
+      <label class="check"><input type="checkbox" id="keep" checked> Keep the weights when the picture changes</label>
+    </div>
+
+    <div class="panel">
+      <h2>Controls</h2>
+      <div class="lr">
+        <label for="lr"><span>Learning rate</span><output id="lr-out" for="lr">0.010</output></label>
+        <input type="range" id="lr" min="-4" max="1" step="0.01" value="-2" aria-valuetext="0.010">
+        <div class="scale" aria-hidden="true"><span>0.0001</span><span>too high breaks it</span><span>10</span></div>
+      </div>
+      <div class="buttons">
+        <button class="btn main" type="button" id="toggle">Pause</button>
+        <button class="btn" type="button" id="reset">Start over</button>
+        <button class="btn" type="button" id="scramble">Scramble weights</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<section class="how" aria-label="How it works">
+  <div>
+    <h3>The picture is a function</h3>
+    <p>The network takes a position, <code>(x, y)</code>, and answers with a colour, <code>(r, g, b)</code>. Each step it is asked for 512 random pixels, its answers are compared with the real picture, and every weight is nudged to make the error smaller.</p>
+  </div>
+  <div>
+    <h3>Ten grids, coarse to fine</h3>
+    <p>A small network alone learns a blur. So the position first passes through ten grids of learned numbers, from 4 cells across to 160. Coarse grids hold the broad colours and fine grids hold the edges. The finest grid has more corners than storage slots, so corners share slots through a hash and training sorts out the clashes.</p>
+  </div>
+  <div>
+    <h3>Written out by hand</h3>
+    <p>The forward pass, the backward pass and the Adam optimiser are plain loops over one array of numbers in <a href="https://github.com/MUGHEES-V/tiny-neural-field/blob/main/field.js">one file</a>. There is no TensorFlow, no WebGL and no WebGPU. It runs on one CPU thread in a Web Worker, and the same file runs in Node, where the tests check the gradient against finite differences.</p>
+  </div>
+  <div>
+    <h3>It can fail, and it says so</h3>
+    <p>Push the learning rate far enough and the loss blows up. The trainer notices, puts back the last good weights, returns the rate to 0.01 and tells you what happened. Change the picture with the weights kept, and you can watch it unlearn the old one.</p>
+  </div>
+</section>
+
+<footer>
+  <p>Made by <a href="https://mugheesulhaq.online" rel="author">Muhammad Mughees Ul Haq</a>, a machine learning engineer in Lahore. The <a href="https://github.com/MUGHEES-V/tiny-neural-field">source and tests are on GitHub</a> under the MIT licence.</p>
+  <p>The grid follows the multiresolution hash encoding of Müller, Evans, Schied and Keller, <a href="https://arxiv.org/abs/2201.05989">Instant Neural Graphics Primitives</a> (2022), cut down to two dimensions.</p>
+  <p>Pictures: <a href="https://www.metmuseum.org/art/collection/search/437879">Study of a Young Woman</a> by Johannes Vermeer, <a href="https://www.metmuseum.org/art/collection/search/45434">Under the Wave off Kanagawa</a> by Katsushika Hokusai, and <a href="https://www.metmuseum.org/art/collection/search/436535">Wheat Field with Cypresses</a> by Vincent van Gogh. All three are public-domain works from The Metropolitan Museum of Art's Open Access collection, shown here cropped to a square.</p>
+</footer>
+
+</div>
+
+<noscript><p style="padding:20px;text-align:center">The network trains in JavaScript, so this page needs it switched on.</p></noscript>
+
+<script>
+(function () {
+  'use strict';
+  var W = 256, H = 256, ID = 'main', BASE_LR = 0.01, REST = 4000;
+  var CFG = { levels: 10, features: 2, hidden: 32, log2T: 14, minRes: 4, maxRes: 160, gridInit: 0.6 };
+  var $ = function (id) { return document.getElementById(id); };
+  var view = $('view'), ctx = view.getContext('2d'), stage = $('stage'), msg = $('msg');
+  var curve = $('curve'), slider = $('lr'), toggle = $('toggle');
+  var picks = [].slice.call(document.querySelectorAll('.pick'));
+
+  var worker = null, started = false, got = false;
+  var state = 'running';        // running | paused (by the visitor) | rested (the step limit was reached)
+  var pts = [];                 // [step, loss] pairs for the curve
+  var rateAt = null;            // { t, step } for the steps-a-second figure
+
+  var nf = function (n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+  var fl = function (x) { return x !== x || x == null ? 'not a number' : x >= 0.1 ? x.toFixed(3) : x >= 0.001 ? x.toFixed(4) : x.toFixed(5); };
+  var fr = function (x) { return x >= 1 ? x.toFixed(1) : x >= 0.1 ? x.toFixed(2) : x >= 0.01 ? x.toFixed(3) : x >= 0.001 ? x.toFixed(4) : x.toFixed(5); };
+
+  function say(text, action, fn) {
+    msg.textContent = text;
+    if (!action) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = action;
+    b.addEventListener('click', fn);
+    msg.appendChild(b);
+  }
+
+  function boot() {
+    if (worker) return true;
+    if (!window.Worker) { say('This browser has no Web Workers, so the network cannot train here.'); return false; }
+    try { worker = new Worker('field.js'); } catch (e) { say('The trainer could not start: ' + e.message); return false; }
+    worker.onmessage = function (ev) { frame(ev.data); };
+    worker.onerror = function () { say('The trainer stopped with an error. Reload the page to start again.'); };
+    return true;
+  }
+  function send(m, transfer) { if (boot()) worker.postMessage(m, transfer || []); }
+
+  /* ----- targets: every picture becomes a W x H canvas, then one array of colours ----- */
+  function blank() { var c = document.createElement('canvas'); c.width = W; c.height = H; return c; }
+  function rgbOf(c) {
+    var d = c.getContext('2d').getImageData(0, 0, W, H).data, out = new Float32Array(W * H * 3);
+    for (var i = 0, j = 0; i < d.length; i += 4) { out[j++] = d[i] / 255; out[j++] = d[i + 1] / 255; out[j++] = d[i + 2] / 255; }
+    return out;
+  }
+  function cover(img, iw, ih) {
+    // Centre crop to a square, then scale to W x H.
+    var c = blank(), x = c.getContext('2d'), side = Math.min(iw, ih);
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(img, (iw - side) / 2, (ih - side) / 2, side, side, 0, 0, W, H);
+    return c;
+  }
+  function shapes(c) {
+    var x = c.getContext('2d'), w = c.width, h = c.height;
+    var g = x.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#1B2A49'); g.addColorStop(1, '#F0B67F');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#F65441'; x.beginPath(); x.arc(w * 0.68, h * 0.34, w * 0.2, 0, 6.2832); x.fill();
+    x.fillStyle = '#ECE7E1'; x.save(); x.translate(w * 0.3, h * 0.66); x.rotate(-0.4); x.fillRect(-w * 0.17, -h * 0.11, w * 0.34, h * 0.22); x.restore();
+    var n = 6, s = w * 0.3 / n;
+    for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) { x.fillStyle = (i + j) % 2 ? '#0B0A09' : '#3FB8AF'; x.fillRect(w * 0.62 + i * s, h * 0.62 + j * s, s, s); }
+    x.strokeStyle = '#0B0A09'; x.lineWidth = Math.max(1, w / 90);
+    x.beginPath(); x.moveTo(w * 0.06, h * 0.2); x.bezierCurveTo(w * 0.3, h * 0.02, w * 0.32, h * 0.5, w * 0.5, h * 0.24); x.stroke();
+    return c;
+  }
+  function word(text) {
+    var c = blank(), x = c.getContext('2d');
+    x.fillStyle = '#0B0A09'; x.fillRect(0, 0, W, H);
+    var size = H * 0.5, family = 'system-ui, "Segoe UI", Arial, sans-serif';
+    x.font = '800 ' + size + 'px ' + family;
+    var m = x.measureText(text).width || 1;
+    if (m > W * 0.88) { size *= (W * 0.88) / m; x.font = '800 ' + size + 'px ' + family; }
+    var g = x.createLinearGradient(W * 0.06, 0, W * 0.94, 0);
+    g.addColorStop(0, '#F65441'); g.addColorStop(1, '#ECE7E1');
+    x.fillStyle = g; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(text, W / 2, H / 2 + size * 0.04);
+    return c;
+  }
+
+  function setTarget(canvas, note) {
+    var rgb;
+    try { rgb = rgbOf(canvas); } catch (e) { say('That picture could not be read.'); return; }
+    pts = []; rateAt = null;
+    if (!started) {
+      started = true;
+      send({ type: 'target', id: ID, w: W, h: H, rgb: rgb.buffer, cfg: CFG, lr: BASE_LR, rest: REST, run: !document.hidden }, [rgb.buffer]);
+    } else {
+      send({ type: 'retarget', id: ID, rgb: rgb.buffer, steps: REST }, [rgb.buffer]);
+      if ($('keep').checked) say(note || 'Same weights, new picture. It has to unlearn the old one first.');
+      else { send({ type: 'reset', id: ID }); syncSlider(BASE_LR); say(''); }
+    }
+    setState('running');
+  }
+  function press(btn) { picks.forEach(function (p) { p.setAttribute('aria-pressed', p === btn ? 'true' : 'false'); }); }
+
+  function loadPicture(src, btn, fallback) {
+    var im = new Image();
+    im.onload = function () { press(btn); setTarget(cover(im, im.naturalWidth, im.naturalHeight)); };
+    im.onerror = function () { if (fallback) fallback(); else say('That picture could not be loaded.'); };
+    im.src = src;
+  }
+  function useShapes() { press(document.querySelector('[data-shapes]')); setTarget(shapes(blank())); }
+  function useFile(file) {
+    if (!file || file.type.indexOf('image/') !== 0) { say('That file is not a picture.'); return; }
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () { press($('own')); setTarget(cover(im, im.naturalWidth, im.naturalHeight)); URL.revokeObjectURL(url); };
+    im.onerror = function () { say('That file could not be read as a picture.'); URL.revokeObjectURL(url); };
+    im.src = url;
+  }
+
+  /* ----- frames from the worker ----- */
+  function frame(d) {
+    if (d.id !== ID) return;
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(d.rgba), d.w, d.h), 0, 0);
+    got = true;
+    $('s-step').textContent = nf(d.step);
+    $('s-lr').textContent = fr(d.lr);
+    if (d.loss != null) {
+      $('s-loss').textContent = fl(d.loss);
+      $('s-psnr').textContent = d.loss === d.loss && d.loss > 0 ? (-10 * Math.log(d.loss) / Math.LN10).toFixed(1) : '...';
+      if (d.loss === d.loss) {
+        pts.push([d.step, d.loss]);
+        if (pts.length > 480) pts = pts.filter(function (_, i) { return i % 2 === 0; });
+        drawCurve();
+      }
+    }
+    var now = performance.now();
+    if (!rateAt || d.step < rateAt.step) rateAt = { t: now, step: d.step };
+    else if (now - rateAt.t >= 1000) { $('s-rate').textContent = nf((d.step - rateAt.step) * 1000 / (now - rateAt.t)); rateAt = { t: now, step: d.step }; }
+
+    var e = d.event;
+    if (!e) return;
+    if (e.name === 'ready') $('s-params').textContent = nf(e.params);
+    else if (e.name === 'restored' || e.name === 'restarted') {
+      pts = pts.filter(function (p) { return p[0] <= d.step; });
+      syncSlider(d.lr);
+      say((e.nan ? 'A learning rate of ' + fr(e.lr) + ' pushed the weights to infinity. ' : 'At a learning rate of ' + fr(e.lr) + ' the loss jumped and did not come back. ')
+        + (e.name === 'restored' ? 'The weights from step ' + nf(e.step) + ' were put back' : 'Training started again from random weights')
+        + ' and the rate was set to ' + fr(d.lr) + '.');
+    } else if (e.name === 'rested') {
+      setState('rested');
+      say('Paused at step ' + nf(d.step) + ' to save your battery.');
+    }
+  }
+
+  function drawCurve() {
+    if (pts.length < 2) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1), cw = curve.clientWidth, ch = curve.clientHeight;
+    if (!cw || !ch) return;
+    if (curve.width !== Math.round(cw * dpr)) { curve.width = Math.round(cw * dpr); curve.height = Math.round(ch * dpr); }
+    var x = curve.getContext('2d');
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.clearRect(0, 0, cw, ch);
+    var lo = Infinity, hi = -Infinity, i, l;
+    for (i = 0; i < pts.length; i++) { l = Math.log(Math.max(pts[i][1], 1e-7)); if (l < lo) lo = l; if (l > hi) hi = l; }
+    if (hi - lo < 1) { lo -= 0.5; hi += 0.5; }
+    var s0 = pts[0][0], s1 = Math.max(pts[pts.length - 1][0], s0 + 1);
+    x.lineWidth = 1.5; x.lineJoin = 'round'; x.strokeStyle = '#F65441';
+    x.beginPath();
+    for (i = 0; i < pts.length; i++) {
+      var px = ((pts[i][0] - s0) / (s1 - s0)) * (cw - 2) + 1;
+      var py = ch - 3 - ((Math.log(Math.max(pts[i][1], 1e-7)) - lo) / (hi - lo)) * (ch - 9);
+      if (i) x.lineTo(px, py); else x.moveTo(px, py);
+    }
+    x.stroke();
+  }
+
+  /* ----- controls ----- */
+  function setState(s) {
+    state = s;
+    toggle.textContent = s === 'running' ? 'Pause' : s === 'paused' ? 'Resume' : 'Keep training';
+  }
+  function syncSlider(lr) {
+    slider.value = String(Math.log(lr) / Math.LN10);
+    slider.setAttribute('aria-valuetext', fr(lr));
+    $('lr-out').textContent = fr(lr);
+  }
+  slider.addEventListener('input', function () {
+    var lr = Math.pow(10, parseFloat(slider.value));
+    slider.setAttribute('aria-valuetext', fr(lr));
+    $('lr-out').textContent = fr(lr);
+    $('s-lr').textContent = fr(lr);
+    say('');
+    send({ type: 'lr', id: ID, value: lr, kick: true });
+    setState('running');
+  });
+  toggle.addEventListener('click', function () {
+    if (!started) { say(''); begin(); return; }
+    if (state === 'running') { send({ type: 'run', id: ID, on: false }); setState('paused'); }
+    else if (state === 'paused') { send({ type: 'run', id: ID, on: true }); setState('running'); }
+    else { say(''); send({ type: 'more', id: ID, steps: REST }); setState('running'); }
+    rateAt = null;
+  });
+  $('reset').addEventListener('click', function () { pts = []; rateAt = null; say(''); syncSlider(BASE_LR); send({ type: 'reset', id: ID }); setState('running'); });
+  $('scramble').addEventListener('click', function () { say('Noise was added to every weight. Training has to find its way back.'); send({ type: 'scramble', id: ID, amount: 0.7 }); setState('running'); });
+
+  picks.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (btn.hasAttribute('data-shapes')) useShapes();
+      else if (btn.id === 'own') $('file').click();
+      else loadPicture(btn.getAttribute('data-src'), btn);
+    });
+  });
+  $('file').addEventListener('change', function () { useFile(this.files && this.files[0]); this.value = ''; });
+  $('word-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var t = $('word').value.replace(/\s+/g, ' ').trim();
+    if (!t) return;
+    press(null);
+    setTarget(word(t));
+  });
+
+  // Dragging across the picture overwrites the grid features under the pointer with noise.
+  var lastWreck = 0;
+  function wreck(ev) {
+    var now = performance.now();
+    if (!got || now - lastWreck < 28) return;
+    if (ev.type === 'pointermove' && ev.pointerType === 'mouse' && ev.buttons === 0) return;
+    lastWreck = now;
+    var r = view.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    send({ type: 'wreck', id: ID, x: x, y: y, r: 0.05 });
+    setState('running');            // damage always wakes the trainer
+  }
+  stage.addEventListener('pointerdown', wreck);
+  stage.addEventListener('pointermove', wreck);
+
+  // Dropping a picture file anywhere on the page trains on it.
+  window.addEventListener('dragover', function (ev) { ev.preventDefault(); stage.classList.add('drop'); });
+  window.addEventListener('dragleave', function (ev) { if (!ev.relatedTarget) stage.classList.remove('drop'); });
+  window.addEventListener('drop', function (ev) {
+    ev.preventDefault(); stage.classList.remove('drop');
+    var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (f) useFile(f);
+  });
+
+  // A hidden tab does not train.
+  document.addEventListener('visibilitychange', function () {
+    if (!started || state !== 'running') return;
+    send({ type: 'run', id: ID, on: !document.hidden });
+    rateAt = null;
+  });
+
+  /* ----- start ----- */
+  shapes($('shapes-thumb'));
+  var first = picks[0];
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var begin = function () { loadPicture(first.getAttribute('data-src'), first, useShapes); };
+  if (reduce) {
+    toggle.textContent = 'Start training';
+    say('Training is waiting, because your device asks for reduced motion.', 'Start training', function () { say(''); begin(); });
+  } else begin();
+})();
+</script>
+</body>
+</html>
