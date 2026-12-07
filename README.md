@@ -8,6 +8,8 @@ A neural network that learns one picture, training live in your browser tab. Pla
 
 <p align="center"><b><a href="https://mughees-v.github.io/tiny-neural-field/">Open the live demo</a></b> · nothing to install, nothing uploaded</p>
 
+<p align="center"><a href="https://github.com/MUGHEES-V/tiny-neural-field/actions/workflows/test.yml"><img src="https://github.com/MUGHEES-V/tiny-neural-field/actions/workflows/test.yml/badge.svg" alt="Test status on GitHub Actions"></a></p>
+
 The network starts from random numbers. It is shown 512 random pixels at a time and corrected, step after step, until it can draw the whole picture. The forward pass, the backward pass and the Adam optimiser are written out by hand in [field.js](field.js). There is no TensorFlow, no WebGL and no WebGPU.
 
 In the demo you can:
@@ -115,13 +117,14 @@ A test suite that passes proves little by itself, so `tools/mutants.js` breaks `
 
 ## What was run
 
-All on 8 December 2026, on Windows 11 with Node 26.13:
+All on 8 December 2026, on Windows 11 with Node 26.13 unless a line says otherwise:
 
 - `node --test`: 28 of 28 pass.
 - `node tools/mutants.js`: 21 of 21 breaks caught.
 - `python tools/media.py`: made the animation, the strip and the table above.
 - The page, served locally and driven in headless Chrome 158 by script. The step counter ran. A learning rate of 10 produced the "weights were put back" message. Changing the picture, typing a word, pausing, starting over and scrambling all worked. A picture given through the file button and one dropped on the page were both learned, with the centre and corner pixels within 1 of the right colour, and a text file was refused with a message. A drag across the picture left a visible patch of noise that healed. With reduced motion set, training waited for the button. At a phone-sized window, 390 wide, nothing overflowed sideways. The console showed no errors or failed requests.
 - The published demo, driven the same way after it went live: training, the learning-rate recovery, a change of picture, a typed word and the reduced-motion start all worked, with no console errors.
+- On GitHub Actions, on Linux with Node 22 and Node 24: the 28 tests passed and the 21 breaks were caught, on the first run there. Every push runs both again. The mutation step takes 14 to 19 minutes on GitHub's machines.
 - For the gradient test I moved the backward pass into its own function. To check that this changed nothing, I trained this file and the original from my site side by side on two set-ups. After 400 steps every weight was identical.
 
 Not run: any browser other than Chrome, any real phone, and any touch screen.
