@@ -3,6 +3,7 @@ name: tests
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "media/**", "pictures/**", "LICENSE"]
   pull_request:
 
 permissions:
